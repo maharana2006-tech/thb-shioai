@@ -58,7 +58,6 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
 /storage
 /.m2
 
@@ -92,3 +91,4 @@ multiship_db_*.sql
 # Office lock/temp files
 ~$*
 graphify-out/
+config.bat
