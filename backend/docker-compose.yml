@@ -23,7 +23,7 @@ services:
     container_name: thb-shioai-backend
     # Host networking: reaches host Postgres/Redis on localhost, app on host :8080.
     network_mode: host
-    env_file: .env
+   # env_file: .env
     environment:
       DB_URL: ${DB_URL:-jdbc:postgresql://localhost:5432/multiship_db}
       DB_USERNAME: ${DB_USERNAME:-postgres}
