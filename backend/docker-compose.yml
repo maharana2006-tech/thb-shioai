@@ -1,0 +1,46 @@
+# Backend + Redis. Postgres runs on the host.
+# Build the image first:  ./mvnw compile jib:dockerBuild -Dzebrash.skip=false
+# Configure:              cp .env.example .env   (then fill in DB_PASSWORD)
+# Run:                    docker compose up -d
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: thb-shioai-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    image: thb-shioai-backend:latest
+    container_name: thb-shioai-backend
+    # Host networking: reaches host Postgres/Redis on localhost, app on host :8080.
+    network_mode: host
+    env_file: .env
+    environment:
+      DB_URL: ${DB_URL:-jdbc:postgresql://localhost:5432/multiship_db}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      REDIS_AUTOCONFIGURE_EXCLUDE: ""
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/localhost/8080 && printf "GET /actuator/health/liveness HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "\"UP\"" <&3']
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  redis-data:

@@ -1,0 +1,16 @@
+# Frontend: Vite build served by nginx; /api is proxied to the backend on localhost:8080.
+# Run: docker compose up -d --build
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+      args:
+        VITE_API_BASE_URL: /api/v1
+    image: thb-shioai-frontend:latest
+    container_name: thb-shioai-frontend
+    # Host networking (same as backend): nginx listens on host :80, reaches backend on localhost:8080.
+    network_mode: host
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/spa.conf:ro
+    restart: unless-stopped
