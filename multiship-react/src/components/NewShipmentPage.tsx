@@ -15,6 +15,7 @@ import { postalCodeOptionalFor } from '../utils/countryFormats'
 import { canon } from '../utils/carrierCanon'
 import { SectionRail } from './NewShipmentComponents/_shared'
 import ValidationChecklist from './ValidationChecklist'
+import FormAssistPanel from './NewShipmentComponents/FormAssistPanel'
 
 
 // F5-C — COUNTRIES / COUNTRY_NAME / REGION_NAMES / countryNameFor +
@@ -58,6 +59,8 @@ export default function NewShipmentPage() {
   // BUG-040 — inline error for "Return of #" when the typed order
   // doesn't resolve. Field-local UX concern — operator sees on blur.
   const [originalOrderNoError, setOriginalOrderNoError] = useState<string | null>(null)
+  /** Guided "Fill with AI" side panel. */
+  const [assistOpen, setAssistOpen] = useState(false)
   const {
     acceptWizardPayload, accountNumber, activeParties, carrier, carrierValidating, checklistOpen, clientCode, clientHasNoOwnCarriers, customFieldValues, destCountry, dgBlock, dgWizardOpen, dtcBatch, dtcLine, dtcLineId, editorSeed, fixError, fixLoading, fixOrderNo, fixVoided, incoterms, isInternational, isReturn, items, landedCostOpen, landedCostRequest, leaveForm, loading, mode, navigate, noCarriersAtAll, originalOrderNo, overrideEditorOpen, queuedInfo, recipient, residentialConflict, resubmitWithSplit, returnEmailMissing, returnPickupRequested, returnReason, returnType, reviewBusy, reviewShipmentAi, reviewWarnings, rmaNumber, sender, serviceId, setChecklistOpen, setCustomFieldValues, setDgBlock, setDgWizardOpen, setLandedCostOpen, setOriginalOrderNo, setOverride, setOverrideEditorOpen, setPendingSplitPayload, setReturnPickupRequested, setReturnReason, setReturnType, setReviewWarnings, setRmaNumber, setSender, setSplitPrompt, setToast, setWizardOpen, shipmentValidationResult, splitPrompt, submit, submitAttempted, submitting, switchMode, toast, validateShipment, validatedAt, validationGate, validationStale, weight, wizardOpen, wizardPayload,
   } = m
@@ -472,6 +475,19 @@ export default function NewShipmentPage() {
               </div>
             ) : null}
 
+            <div className="mb-3 flex justify-end">
+              <button
+                type="button"
+                data-testid="fill-with-ai-btn"
+                onClick={() => setAssistOpen(true)}
+                disabled={assistOpen || loading}
+                title="Let the assistant ask for the shipment details and fill this form for you. Nothing is generated until you confirm."
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#1f150c] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#1f150c] transition hover:bg-[#faf7f0] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiZap className="h-3.5 w-3.5" />
+                Fill with AI
+              </button>
+            </div>
             <SectionRail
               sections={[
                 { id: 'sec-shipment', label: 'Shipment', done: !!clientCode },
@@ -744,6 +760,19 @@ export default function NewShipmentPage() {
             />
           </div>
         </div>
+      ) : null}
+
+      {assistOpen ? (
+        <FormAssistPanel
+          m={m}
+          onClose={() => setAssistOpen(false)}
+          generateBlockedReason={
+            noCarriersAtAll ? 'No shippable carrier is set up yet.'
+              : residentialConflict ? 'This service needs the recipient marked as residential.'
+                : returnEmailMissing ? 'Return labels need the customer email on the sender.'
+                  : originalOrderNoError ?? validationGate ?? null
+          }
+        />
       ) : null}
 
       {splitPrompt ? (

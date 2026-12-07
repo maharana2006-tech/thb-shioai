@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient'
+import type { AssistStep, FormPatch, FormSnapshot } from '../shipment/formAssist'
 
 /** Structured address returned by the AI parser (mirrors the backend ExternalAddress). */
 export interface ParsedAddress {
@@ -43,7 +44,25 @@ export interface ShipmentWarning {
   message: string
 }
 
+/** One turn of the guided "Fill with AI" flow (POST /ai/form-assist). */
+export interface FormAssistTurn {
+  reply: string
+  step: AssistStep
+  /** Checked server-side: only allowed fields, and only offered clients/accounts/services/packages. */
+  patch: FormPatch
+  choices: Array<{ label: string; field: string; value: string }>
+  /** True only when the form reports no errors and the AI has reached REVIEW. */
+  readyForReview: boolean
+}
+
 export const aiService = {
+  /** Guided form-fill: send the conversation + form snapshot, get a reply and a patch to apply. */
+  formAssist: (input: {
+    message?: string
+    history: Array<{ role: 'user' | 'assistant'; text: string }>
+    snapshot: FormSnapshot
+  }) => apiClient.post<FormAssistTurn>('/ai/form-assist', input),
+
   /** Ship from / Ship to — turn a pasted blob into a structured address. */
   parseAddress: (text: string) =>
     apiClient.post<ParsedAddress>('/ai/parse-address', { text }),

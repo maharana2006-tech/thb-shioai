@@ -1,6 +1,7 @@
 package com.multiship.backend.controller.ai;
 
 import com.multiship.backend.dto.ai.ChatRequest;
+import com.multiship.backend.dto.ai.FormAssistRequest;
 import com.multiship.backend.dto.ai.HsSuggestRequest;
 import com.multiship.backend.dto.ai.PackagingSuggestRequest;
 import com.multiship.backend.dto.ai.ParseAddressRequest;
@@ -8,6 +9,7 @@ import com.multiship.backend.dto.ai.ReviewShipmentRequest;
 import com.multiship.backend.dto.ai.ServiceRecommendRequest;
 import com.multiship.backend.dto.external.ExternalAddress;
 import com.multiship.backend.service.ai.AddressAiService;
+import com.multiship.backend.service.ai.FormAssistService;
 import com.multiship.backend.service.ai.ShipmateChatService;
 import com.multiship.backend.service.ai.ShipmentAiService;
 import jakarta.validation.Valid;
@@ -57,6 +59,7 @@ public class AiController {
     private final AddressAiService addressAiService;
     private final ShipmentAiService shipmentAiService;
     private final ShipmateChatService shipmateChatService;
+    private final FormAssistService formAssistService;
 
     /** Longest a single chat reply may stay open. */
     private static final long CHAT_TIMEOUT_MS = 120_000L;
@@ -89,6 +92,16 @@ public class AiController {
     @PostMapping("/review-shipment")
     public ResponseEntity<Map<String, Object>> reviewShipment(@RequestBody ReviewShipmentRequest req) {
         return ResponseEntity.ok(shipmentAiService.reviewShipment(req));
+    }
+
+    /**
+     * Guided "Fill with AI" on the New Shipment form: one conversational turn.
+     * Returns the reply, the current step and a checked patch of field values
+     * for the browser to apply. Never creates an order or buys a label.
+     */
+    @PostMapping("/form-assist")
+    public ResponseEntity<Map<String, Object>> formAssist(@Valid @RequestBody FormAssistRequest req) {
+        return ResponseEntity.ok(formAssistService.turn(req));
     }
 
     /**

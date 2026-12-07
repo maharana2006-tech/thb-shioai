@@ -28,7 +28,8 @@ class AiControllerChatTest {
 
     private final ShipmateChatService chat = mock(ShipmateChatService.class);
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new AiController(mock(AddressAiService.class), mock(ShipmentAiService.class), chat))
+            .standaloneSetup(new AiController(mock(AddressAiService.class), mock(ShipmentAiService.class), chat,
+                    mock(com.multiship.backend.service.ai.FormAssistService.class)))
             .build();
 
     private String streamOf(Flux<String> reply) throws Exception {

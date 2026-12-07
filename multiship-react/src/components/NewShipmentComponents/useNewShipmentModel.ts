@@ -36,6 +36,7 @@ import type { CustomsItem, OrderCustomsPayload } from '../../api/customsService'
 import { parseIntlValidationMessage } from '../../utils/intlValidationErrors'
 import { useFormik, getIn } from 'formik'
 import { shipmentSchema, type ShipmentFormValues } from '../../validation/yup/shipmentSchema'
+import { applyFormPatch, collectErrors, type FormPatch, type FormSnapshot } from '../../shipment/formAssist'
 import { dialCodeFor } from '../../utils/countryFormats'
 import { canon } from '../../utils/carrierCanon'
 import { readSticky, writeSticky } from '../../utils/sticky'
@@ -3016,8 +3017,52 @@ export function useNewShipmentModel() {
   const residentialConflict = selectedServiceCode === 'GROUND_HOME_DELIVERY'
     && !recipient.residential
 
+  // ── Guided form-fill ("Fill with AI") ─────────────────────────────────────
+  /** What the AI assistant sees: values, schema errors, and the choices this operator may pick. */
+  const getAssistSnapshot = (): FormSnapshot => {
+    let errors: Record<string, string> = {}
+    try {
+      shipmentSchema.validateSync(formValues, { abortEarly: false })
+    } catch (e) {
+      errors = collectErrors(e)
+    }
+    return {
+      values: { ...formValues, mode, serviceId, packageChoice, weightUnit, dimUnit, signatureOption, reference },
+      errors,
+      options: {
+        clients: clients.map((c) => ({ code: c.clientCode, name: c.name })),
+        accounts: accounts.filter((a) => a.active).map((a) => ({
+          carrier: canon(a.carrierCode), accountNumber: a.accountNumber, name: a.accountName, isDefault: a.isDefault,
+        })),
+        services: servicesForCarrier.map((sv) => ({ id: sv.id, carrier: sv.carrier, name: sv.name, scope: sv.scope })),
+        packages: [
+          ...packagesForCarrier.filter((pk) => pk.id != null)
+            .map((pk) => ({ code: String(pk.id), name: pk.name, carrier: pk.carrier ?? null })),
+          { code: CUSTOM_PKG, name: 'Your own box (enter dimensions)', carrier: null },
+        ],
+      },
+    }
+  }
+  /**
+   * Apply an AI patch to the visible fields. A client change goes through
+   * applyClient (it fills ship-from and the default account), so a sender
+   * patch in the same turn is held back rather than written over a stale base.
+   */
+  const applyAssistPatch = (patch: FormPatch): string[] => {
+    const rest: FormPatch = { ...patch }
+    const changed: string[] = []
+    const code = typeof rest.clientCode === 'string' ? rest.clientCode.trim() : undefined
+    delete rest.clientCode
+    if (code !== undefined && code !== clientCode && clients.some((c) => c.clientCode === code)) {
+      applyClient(code)
+      changed.push('clientCode')
+      delete rest.sender
+    }
+    return [...changed, ...applyFormPatch(form, formSetters, rest)]
+  }
+
   return {
     CURRENCIES, CUSTOM_PKG, acceptWizardPayload, accountNumber, accountsForCarrier, activateQueued, activeParties, addBoxBlockedMessage, addItem, addrErrors, aesCitation, anyShippableCarrier, applyClient, applySavedRecipient, assignAllToBox1, autoItemWeight, blankExtraPackage, bulkAddCount, canAddMoreBoxes, canEstimateLandedCost, carrier, carrierLabelMap, carrierOptions, carrierValidating, checklistOpen, clearFixKey, clearanceOption, clientCarriers, clientCode, clientHasNoOwnCarriers, clientWarehouses, clients, compatiblePresetIdsForService, currency, currentBoxCount, customBoxes, customFieldValues, declaredValue, destAllowed, destCountry, destRules, dgBlock, dgWizardOpen, dimUnit, dtcBatch, dtcLine, dtcLineId, duplicateBox, dutiesAccount, editorSeed, errAt, expandedBoxes, exportDeclarationReference, extraPackages, fixError, fixItemError, fixLoading, fixOrderNo, fixVoided, ftrExemption, height, importPastedItems, importerProfile, incoterms, insuredValue, invoiceTotal, isCustomPkg, isInternational, isRecipientUsTerritory, isReturn, itemErrAt, items, joinParts, labelImageFormat, labelImageType, labelStockType, landedCostOpen, landedCostRequest, leaveForm, loading, maxPiecesContext, mode, navigate, ndsActiveIdx, ndsBanner, ndsLoading, ndsQueue, ndsScan, noCarriersAtAll, note, onRecipientSearchKey, onScanSubmit, originalOrderNo, override, overrideEditorOpen, packageChoice, packagesForCarrier, pasteOpen, patchItem, pickupType, pkgBusy, pkgServiceWarning, platformCarriers, queuedInfo, reasonForExport, recipient, recipientActive, recipientDropdownOpen, recipientEffectiveCountry, recipientNoMatch, recipientSearch, recipientSuggestions, recipientTerritory, recipientTerritoryEarly, recommendServiceAi, reference, removeBox, removeItem, removeQueued, residentialConflict, residentialOrigin, resubmitWithSplit, returnEmailMissing, returnPickupRequested, returnReason, returnType, reviewBusy, reviewShipmentAi, reviewWarnings, rmaNumber, runRecipientSearch, saveRecipientToBook, savingToBook, sender, senderTerritoryEarly, serviceId, services, servicesForCarrier, setAccountNumber, setAesCitation, setBulkAddCount, setCarrier, setChecklistOpen, setClearanceOption, setCurrency, setCustomFieldValues, setDeclaredValue, setDgBlock, setDgWizardOpen, setDimUnit, setDimUnitTouched, setDutiesAccount, setExportDeclarationReference, setExtraPackages, setFtrExemption, setHeight, setIncoterms, setInsuredValue, setLabelImageFormat, setLabelImageType, setLabelStockType, setLandedCostOpen, setLength, setNdsBanner, setNdsScan, setNote, setOriginalOrderNo, setOverride, setOverrideEditorOpen, setPackageChoice, setPasteOpen, setPendingSplitPayload, setPickupType, setPickupTypeTouched, setReasonForExport, setRecipient, setRecipientActive, setRecipientDropdownOpen, setReference, setResidentialOrigin, setReturnPickupRequested, setReturnReason, setReturnType, setReviewWarnings, setRmaNumber, setSender, setServiceId, setSignatureOption, setSplitPrompt, setToast, setWarehouseCode, setWeight, setWeightUnit, setWeightUnitTouched, setWidth, setWizardOpen, shipmentValidationResult, signatureOption, singlePieceOnlyWarning, splitPrompt, spreadItemsAcrossBoxes, submit, submitAttempted, submitting, suggestPackagingAi, svcBusy, switchMode, toast, toggleBox, upsReturnMultiPkgNote, vBrk, vImp, validateShipment, validatedAt, validationGate, validationStale, warehouseCode, weight, weightOverPresetMaxWarning, weightUnit, width, wizardOpen, wizardPayload,
     billTo, thirdPartyAccount, thirdPartyPostalCode, thirdPartyCountry, setBillTo, setThirdPartyAccount, setThirdPartyPostalCode, setThirdPartyCountry, matchedAccount,
-    length, }
+    length, getAssistSnapshot, applyAssistPatch, }
 }
