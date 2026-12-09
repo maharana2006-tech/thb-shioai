@@ -921,6 +921,17 @@ export function useNewShipmentModel() {
   const recipientTerritory = recipientTerritoryEarly
   const isRecipientUsTerritory = recipientTerritory !== null
 
+  // Same route rules as servicesForCarrier below, for every carrier: "Fill
+  // with AI" can then suggest a past service before a carrier is picked.
+  const servicesForRoute = useMemo(
+    () => services
+      .filter((s) => originMatch(s.originCountry))
+      .filter((s) => isTerritoryLane || scopeFits(s.scope))
+      .filter((s) => !allowedServiceIds || allowedServiceIds.has(s.id))
+      .filter((s) => isServiceAllowedForUsTerritory(recipientTerritory, canon(s.carrier), s.serviceCode)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- same deps as servicesForCarrier, minus carrier
+    [services, sender.countryCode, neededScope, allowedServiceIds, recipientTerritory, isTerritoryLane],
+  )
   const servicesForCarrier = useMemo(
     () =>
       // Per-territory service allowlist (2026-09-08). UPS + FedEx don't
@@ -3034,7 +3045,7 @@ export function useNewShipmentModel() {
         accounts: accounts.filter((a) => a.active).map((a) => ({
           carrier: canon(a.carrierCode), accountNumber: a.accountNumber, name: a.accountName, isDefault: a.isDefault,
         })),
-        services: servicesForCarrier.map((sv) => ({ id: sv.id, carrier: sv.carrier, name: sv.name, scope: sv.scope })),
+        services: servicesForRoute.map((sv) => ({ id: sv.id, carrier: canon(sv.carrier), name: sv.name, scope: sv.scope, serviceCode: sv.serviceCode })),
         packages: [
           ...packagesForCarrier.filter((pk) => pk.id != null)
             .map((pk) => ({ code: String(pk.id), name: pk.name, carrier: pk.carrier ?? null })),

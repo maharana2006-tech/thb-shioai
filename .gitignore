@@ -1,10 +1,6 @@
 ### Secrets ###
 # Staging / prod .env files hold DB passwords, JWT secrets, carrier creds.
 # The .staging.example template is the only one that ships to git.
-.env
-.env.local
-.env.staging
-.env.production
 !.env.staging.example
 
 ### macOS ###
@@ -67,7 +63,6 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
 /storage
 /.m2
 
@@ -111,3 +106,4 @@ docs/audits/multiship-qa-2026-10-18-run5-testcases.xlsx
 docs/audits/multiship_Test_Report_*.html
 docs/audits/multiship_rootcause_*.md
 docs/audits/multiship_slim_working.html
+config.bat

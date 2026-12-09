@@ -50,7 +50,8 @@ export interface FormAssistTurn {
   step: AssistStep
   /** Checked server-side: only allowed fields, and only offered clients/accounts/services/packages. */
   patch: FormPatch
-  choices: Array<{ label: string; field: string; value: string }>
+  /** A choice with `patch` is a history suggestion: one tap fills that whole group of fields. */
+  choices: Array<{ label: string; field: string; value: string; patch?: FormPatch }>
   /** True only when the form reports no errors and the AI has reached REVIEW. */
   readyForReview: boolean
 }

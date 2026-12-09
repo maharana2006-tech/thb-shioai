@@ -5,6 +5,7 @@ import WorkspaceHeader from './WorkspaceHeader'
 import BrandBackdrop from './BrandBackdrop'
 import RouteErrorBoundary from '../errors/RouteErrorBoundary'
 import ShipmatePanel, { SHIPMATE_DEFAULT_WIDTH } from '../shipmate/ShipmatePanel'
+import { ShipmateDockContext, type DockPanel } from './ShipmateDock'
 import { useAppSession } from '../../hooks/useAppSession'
 import { normalizeRole } from '../../utils/roles'
 
@@ -38,7 +39,10 @@ export default function WorkspaceLayout() {
 
   // The AI endpoints are ADMIN/USER only, so client (TENANT) logins get no Shipmate.
   const canUseShipmate = normalizeRole(useAppSession().role) !== 'TENANT'
-  const [shipmateOpen, setShipmateOpen] = useState(false)
+  // One AI panel docks on the right at a time: Shipmate, or a page's "Fill with AI".
+  const [dockPanel, setDockPanel] = useState<DockPanel>(null)
+  const shipmateOpen = dockPanel === 'shipmate'
+  const toggleShipmate = () => setDockPanel((cur) => (cur === 'shipmate' ? null : 'shipmate'))
   const [shipmateWidth, setShipmateWidth] = useState(
     () => Number(localStorage.getItem(SHIPMATE_WIDTH_KEY)) || SHIPMATE_DEFAULT_WIDTH,
   )
@@ -50,7 +54,7 @@ export default function WorkspaceLayout() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
         event.preventDefault()
-        setShipmateOpen((cur) => !cur)
+        setDockPanel((cur) => (cur === 'shipmate' ? null : 'shipmate'))
       }
     }
     window.addEventListener('keydown', onKey)
@@ -66,6 +70,7 @@ export default function WorkspaceLayout() {
   const toggleRail = onSettings ? () => setSettingsPinned((cur) => !cur) : togglePin
 
   return (
+    <ShipmateDockContext.Provider value={{ panel: dockPanel, setPanel: setDockPanel }}>
     <div
       style={{ '--shipmate-w': `${shipmateWidth}px` } as CSSProperties}
       className="relative min-h-screen overflow-x-clip bg-[var(--color-background)] text-[var(--color-text)]"
@@ -85,11 +90,11 @@ export default function WorkspaceLayout() {
           margin on md+. */}
       {/* Only the sidebar side animates: the right margin has to follow a resize drag without lag.
           The page gives way to Shipmate until it would drop under ~760px; past that the panel lies over it. */}
-      <div className={`relative transition-[margin-left] duration-200 ease-out print:ml-0 print:mr-0 ml-0 ${railPinned ? 'md:ml-56' : 'md:ml-16'} ${shipmateOpen ? 'min-[1440px]:mr-[min(var(--shipmate-w),calc(100vw-984px))]' : ''}`}>
+      <div className={`relative transition-[margin-left] duration-200 ease-out print:ml-0 print:mr-0 ml-0 ${railPinned ? 'md:ml-56' : 'md:ml-16'} ${dockPanel ? 'min-[1440px]:mr-[min(var(--shipmate-w),calc(100vw-984px))]' : ''}`}>
         <WorkspaceHeader
           onOpenMobileNav={() => setMobileNavOpen(true)}
           shipmateOpen={shipmateOpen}
-          onToggleShipmate={canUseShipmate ? () => setShipmateOpen((cur) => !cur) : undefined}
+          onToggleShipmate={canUseShipmate ? toggleShipmate : undefined}
         />
         <main className="px-4 py-5 sm:px-6 lg:px-8">
           {/* Sprint 49 Tier 4 Fix 1 — route-scoped boundary so a broken
@@ -103,12 +108,13 @@ export default function WorkspaceLayout() {
       {canUseShipmate ? (
         <ShipmatePanel
           open={shipmateOpen}
-          onClose={() => setShipmateOpen(false)}
+          onClose={() => setDockPanel(null)}
           width={shipmateWidth}
           onWidthChange={setShipmateWidth}
         />
       ) : null}
     </div>
+    </ShipmateDockContext.Provider>
   )
 }
 

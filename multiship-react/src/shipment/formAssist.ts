@@ -47,7 +47,7 @@ export interface FormSnapshot {
   options: {
     clients: Array<{ code: string; name: string }>
     accounts: Array<{ carrier: string; accountNumber: string; name: string | null; isDefault: boolean }>
-    services: Array<{ id: number; carrier: string; name: string; scope: string }>
+    services: Array<{ id: number; carrier: string; name: string; scope: string; serviceCode: string }>
     packages: Array<{ code: string; name: string; carrier: string | null }>
   }
 }
