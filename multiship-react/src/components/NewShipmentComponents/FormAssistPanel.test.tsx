@@ -42,6 +42,23 @@ describe('FormAssistPanel', () => {
     await waitFor(() => expect(m.submit).toHaveBeenCalledTimes(1))
   })
 
+  it('a history suggestion fills its fields in one tap, then tells the assistant', async () => {
+    const patch = { carrier: 'FEDEX', accountNumber: '123456', serviceId: 7 }
+    formAssist.mockResolvedValueOnce({
+      reply: 'Use your usual?', step: 'ACCOUNT', patch: {}, readyForReview: false,
+      choices: [{ label: 'Usual: FEDEX · Priority (used 42×)', field: 'suggestion', value: 'cs0', patch }],
+    })
+    formAssist.mockResolvedValueOnce({ reply: 'Done.', step: 'SERVICE', patch: {}, choices: [], readyForReview: false })
+    const m = model()
+    render(<FormAssistPanel m={m} onClose={() => {}} generateBlockedReason={null} />)
+    fireEvent.click(await screen.findByText('Usual: FEDEX · Priority (used 42×)'))
+
+    expect(m.applyAssistPatch).toHaveBeenCalledWith(patch)
+    await screen.findByText('Done.')
+    expect(formAssist.mock.calls[1][0].message).toBe('Use this: Usual: FEDEX · Priority (used 42×)')
+    expect(m.submit).not.toHaveBeenCalled()
+  })
+
   it('keeps confirm disabled while the page would block Generate', async () => {
     formAssist.mockResolvedValueOnce({ reply: 'Review.', step: 'REVIEW', patch: {}, choices: [], readyForReview: true })
     const m = model()

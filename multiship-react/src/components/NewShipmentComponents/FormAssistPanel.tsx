@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { FiArrowUp, FiCheck, FiEdit2, FiX, FiZap } from 'react-icons/fi'
+import { FiArrowUp, FiCheck, FiClock, FiEdit, FiEdit2, FiEye, FiX, FiZap } from 'react-icons/fi'
+import IconButton from '../ui/IconButton'
 import { aiService, type FormAssistTurn } from '../../api/aiService'
 import { ASSIST_STEPS, type AssistStep, type FormPatch } from '../../shipment/formAssist'
 import type { NewShipmentModel } from './useNewShipmentModel'
@@ -11,6 +12,13 @@ import { BTN_GHOST_SM, BTN_PRIMARY_SM } from '../ui/buttons'
  * fields. It never generates a label: the Confirm button on the review card
  * runs the page's normal submit, with all its usual checks.
  */
+
+// Same look as the Shipmate panel, which docks in the same place.
+const HEAD_BTN = 'rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-[#1f150c] disabled:cursor-not-allowed disabled:opacity-40'
+const SEND = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1f150c] text-[#f4eede] transition hover:bg-[#412d15] disabled:cursor-not-allowed disabled:bg-[#dcd4c4]'
+const CHOICE = 'self-start rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left text-[12.5px] text-slate-700 transition hover:border-[#5b3fd1] hover:text-[#5b3fd1]'
+/** A history suggestion: one tap fills a whole group of fields. */
+const SUGGESTION = 'flex items-start gap-2 rounded-xl border border-[#e3d9c4] bg-white px-3 py-2 text-left text-[12.5px] leading-snug text-[#1f150c] transition hover:border-[#5b3fd1] hover:bg-[#fbfaff]'
 
 const STEP_LABEL: Record<AssistStep, string> = {
   SHIPMENT: 'Shipment', SENDER: 'Sender', RECIPIENT: 'Recipient',
@@ -121,10 +129,38 @@ export default function FormAssistPanel({ m, onClose, generateBlockedReason }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // The pick goes back as a message so the server-checked patch sets it, and
-  // the snapshot the model sees next is the one the form actually has.
+  // A history suggestion carries its own server-built values: fill them now,
+  // then tell the assistant once the form has re-rendered, so the snapshot it
+  // gets already holds them. A plain choice goes back as a message and the
+  // server-checked patch sets it.
+  const pendingSend = useRef<string | null>(null)
+  const [pickSeq, setPickSeq] = useState(0)
+  useEffect(() => {
+    const text = pendingSend.current
+    if (text == null) return
+    pendingSend.current = null
+    void send(text)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickSeq])
+
   const pick = (c: FormAssistTurn['choices'][number]) => {
+    if (c.patch) {
+      const filled = m.applyAssistPatch(c.patch)
+      if (filled.length) flash(filled)
+      pendingSend.current = `Use this: ${c.label}`
+      setPickSeq((n) => n + 1)
+      return
+    }
     void send(`I picked ${c.label} (${c.field} = ${c.value}).`)
+  }
+
+  /** Clear the conversation (the form keeps what was filled) and let the assistant start again. */
+  const restart = () => {
+    setMsgs([])
+    setStep('SHIPMENT')
+    setReady(false)
+    pendingSend.current = ''
+    setPickSeq((n) => n + 1)
   }
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -140,77 +176,132 @@ export default function FormAssistPanel({ m, onClose, generateBlockedReason }: P
   return (
     <aside
       data-testid="form-assist-panel"
-      className="fixed bottom-4 right-4 top-20 z-40 flex w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[#e3d9c4] bg-[#fffdf8] shadow-xl"
+      aria-label="Fill with AI"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose()
+      }}
+      className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_28px_-20px_rgba(31,21,12,0.35)] print:hidden sm:w-[var(--shipmate-w,380px)] sm:max-w-[calc(100vw-4rem)]"
     >
-      <header className="flex items-center gap-2 border-b border-[#efe7d6] px-4 py-3">
-        <FiZap className="h-4 w-4 text-[#b07d1f]" />
-        <div className="flex-1 text-[13px] font-semibold text-[#1f150c]">Fill with AI</div>
-        <button type="button" onClick={onClose} aria-label="Close assistant" className="rounded-md p-1 text-[#5a4526] hover:bg-[#f4eede]">
-          <FiX className="h-4 w-4" />
-        </button>
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-dashed border-slate-300 px-4">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f3f0ff] text-[#5b3fd1]">
+          <FiZap className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <h2 className="ml-1.5 text-[14px] font-bold text-[#1f150c]">Fill with AI</h2>
+        <span className="ml-auto" />
+        <IconButton
+          label="Start over"
+          icon={<FiEdit className="h-4 w-4" />}
+          disabled={busy || msgs.length === 0}
+          onClick={restart}
+          className={HEAD_BTN}
+        />
+        <IconButton label="Close Fill with AI" icon={<FiX className="h-4 w-4" />} onClick={onClose} className={HEAD_BTN} />
       </header>
 
-      <ol className="flex gap-1 border-b border-[#efe7d6] px-3 py-2" aria-label="Steps">
+      <ol className="flex shrink-0 gap-1 border-b border-slate-100 px-4 py-2.5" aria-label="Steps">
         {ASSIST_STEPS.map((s, i) => (
           <li
             key={s}
             aria-current={s === step ? 'step' : undefined}
-            className={`flex-1 rounded-md px-1 py-1 text-center text-[10px] font-semibold ${
-              i < stepIdx ? 'bg-[#e8f1e4] text-[#2f5d24]' : s === step ? 'bg-[#1f150c] text-[#f4eede]' : 'bg-[#f4eede] text-[#8a7650]'
+            className={`flex flex-1 items-center justify-center rounded-full px-1 py-1 text-[10.5px] font-semibold ${
+              i < stepIdx ? 'bg-[#f3f0ff] text-[#5b3fd1]' : s === step ? 'bg-[#5b3fd1] text-white' : 'bg-slate-100 text-slate-500'
             }`}
           >
-            {i < stepIdx ? <FiCheck className="mx-auto h-3 w-3" /> : STEP_LABEL[s]}
+            {i < stepIdx ? <FiCheck className="h-3 w-3" aria-label={`${STEP_LABEL[s]} done`} /> : STEP_LABEL[s]}
           </li>
         ))}
       </ol>
 
-      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-[12.5px] leading-relaxed">
-        {msgs.map((x, i) => x.kind === 'user' ? (
-          <div key={i} className="ml-8 rounded-xl bg-[#1f150c] px-3 py-2 text-[#f4eede]">{x.text}</div>
-        ) : x.kind === 'error' ? (
-          <div key={i} role="alert" className="rounded-xl border border-[#f0c9c0] bg-[#fdf1ee] px-3 py-2 text-[#8a2c17]">{x.text}</div>
-        ) : (
-          <div key={i} className="mr-6 space-y-2">
-            <div className="whitespace-pre-wrap rounded-xl border border-[#efe7d6] bg-white px-3 py-2 text-[#1f150c]">{x.text}</div>
-            {x.filled.length > 0 && (
-              <div className="flex flex-wrap gap-1 text-[10.5px] text-[#5a4526]">
-                <FiEdit2 className="mt-0.5 h-3 w-3" />
-                Filled: {x.filled.map(labelOf).join(', ')}
-              </div>
-            )}
-            {x === lastAi && x.choices.length > 0 && !busy && (
-              <div className="flex flex-wrap gap-1.5">
-                {x.choices.map((c) => (
-                  <button key={`${c.field}:${c.value}`} type="button" className={BTN_GHOST_SM} onClick={() => pick(c)}>
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        {busy && <div className="text-[11.5px] italic text-[#8a7650]">Thinking…</div>}
+      <div ref={listRef} role="log" aria-label="Conversation" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex min-h-full flex-col gap-4 px-4 py-4">
+          {msgs.map((x, i) => x.kind === 'user' ? (
+            <p key={i} className="max-w-[88%] self-end whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#1f150c] px-3.5 py-2 text-[13.5px] leading-relaxed text-[#f4eede]">
+              {x.text}
+            </p>
+          ) : x.kind === 'error' ? (
+            <p key={i} role="alert" className="rounded-xl border border-[#f0c9c0] bg-[#fdf1ee] px-3 py-2 text-[12.5px] text-[#8a2c17]">{x.text}</p>
+          ) : (
+            <div key={i} className="flex flex-col gap-1.5">
+              <p className="text-[11px] font-semibold text-[#5b3fd1]">Fill with AI</p>
+              <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#1f150c]">{x.text}</p>
+              {x.filled.length > 0 && (
+                <p className="flex items-start gap-1 text-[11.5px] text-slate-500">
+                  <FiEdit2 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Filled: {x.filled.map(labelOf).join(', ')}</span>
+                </p>
+              )}
+              {x === lastAi && x.choices.length > 0 && !busy && (
+                <div className="mt-1 flex flex-col gap-1.5">
+                  {x.choices.map((c) => (
+                    <button
+                      key={`${c.field}:${c.value}`}
+                      type="button"
+                      onClick={() => pick(c)}
+                      className={c.patch ? SUGGESTION : CHOICE}
+                    >
+                      {c.patch ? <FiClock className="h-3.5 w-3.5 shrink-0 text-[#5b3fd1]" aria-hidden="true" /> : null}
+                      <span className="min-w-0">{c.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
 
-        {ready && !busy && <ReviewCard m={m} blockedReason={generateBlockedReason} onEdit={() => setReady(false)} />}
+          {busy ? (
+            <p role="status" className="flex items-center gap-2 text-[12.5px] text-slate-500">
+              <span className="flex items-center gap-1" aria-hidden="true">
+                {[0, 150, 300].map((delay) => (
+                  <span
+                    key={delay}
+                    style={{ animationDelay: `${delay}ms` }}
+                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#5b3fd1] motion-reduce:animate-none"
+                  />
+                ))}
+              </span>
+              Thinking
+            </p>
+          ) : null}
+
+          {ready && !busy && <ReviewCard m={m} blockedReason={generateBlockedReason} onEdit={() => setReady(false)} />}
+        </div>
       </div>
 
-      <footer className="border-t border-[#efe7d6] p-3">
-        <div className="flex items-end gap-2">
+      <div className="shrink-0 px-4 pb-3">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (input.trim()) void send(input)
+          }}
+          className="rounded-2xl border border-slate-300 bg-white shadow-sm focus-within:border-[#5b3fd1] focus-within:ring-[3px] focus-within:ring-[#f3f0ff]"
+        >
           <textarea
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKey}
-            rows={2}
             disabled={busy}
-            placeholder="Answer, or say what to change…"
             aria-label="Message the assistant"
-            className="flex-1 resize-none rounded-xl border border-[#e3d9c4] bg-white px-3 py-2 text-[12.5px] focus:border-[#cdbf9f] focus:outline-none"
+            placeholder="Answer, or say what to change"
+            className="field-sizing-content block max-h-40 min-h-[22px] w-full resize-none bg-transparent px-3.5 pt-3 text-[13.5px] leading-snug text-[#1f150c] outline-none placeholder:text-slate-400"
           />
-          <button type="button" className={BTN_PRIMARY_SM} disabled={busy || !input.trim()} onClick={() => void send(input)} aria-label="Send">
-            <FiArrowUp className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </footer>
+          <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-2">
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-600">
+              <FiEye className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">Fills New Shipment</span>
+            </span>
+            <span className="ml-auto" />
+            <IconButton
+              type="submit"
+              label="Send"
+              icon={<FiArrowUp className="h-4 w-4" />}
+              disabled={busy || !input.trim()}
+              className={SEND}
+            />
+          </div>
+        </form>
+        <p className="mt-1.5 text-center text-[10.5px] text-slate-400">Nothing is generated until you confirm</p>
+      </div>
     </aside>
   )
 }

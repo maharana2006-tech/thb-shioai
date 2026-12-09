@@ -16,6 +16,7 @@ import { canon } from '../utils/carrierCanon'
 import { SectionRail } from './NewShipmentComponents/_shared'
 import ValidationChecklist from './ValidationChecklist'
 import FormAssistPanel from './NewShipmentComponents/FormAssistPanel'
+import { useShipmateDock } from './layout/ShipmateDock'
 
 
 // F5-C — COUNTRIES / COUNTRY_NAME / REGION_NAMES / countryNameFor +
@@ -59,8 +60,19 @@ export default function NewShipmentPage() {
   // BUG-040 — inline error for "Return of #" when the typed order
   // doesn't resolve. Field-local UX concern — operator sees on blur.
   const [originalOrderNoError, setOriginalOrderNoError] = useState<string | null>(null)
-  /** Guided "Fill with AI" side panel. */
-  const [assistOpen, setAssistOpen] = useState(false)
+  /** Guided "Fill with AI": docks in the right-hand AI panel slot, like Shipmate. */
+  const dock = useShipmateDock()
+  const [localAssistOpen, setLocalAssistOpen] = useState(false)
+  const assistOpen = dock ? dock.panel === 'assist' : localAssistOpen
+  const setAssistOpen = (open: boolean) => {
+    if (dock) dock.setPanel(open ? 'assist' : null)
+    else setLocalAssistOpen(open)
+  }
+  // Leaving the page takes its assistant with it.
+  const setDockPanel = dock?.setPanel
+  useEffect(() => () => {
+    setDockPanel?.((cur) => (cur === 'assist' ? null : cur))
+  }, [setDockPanel])
   const {
     acceptWizardPayload, accountNumber, activeParties, carrier, carrierValidating, checklistOpen, clientCode, clientHasNoOwnCarriers, customFieldValues, destCountry, dgBlock, dgWizardOpen, dtcBatch, dtcLine, dtcLineId, editorSeed, fixError, fixLoading, fixOrderNo, fixVoided, incoterms, isInternational, isReturn, items, landedCostOpen, landedCostRequest, leaveForm, loading, mode, navigate, noCarriersAtAll, originalOrderNo, overrideEditorOpen, queuedInfo, recipient, residentialConflict, resubmitWithSplit, returnEmailMissing, returnPickupRequested, returnReason, returnType, reviewBusy, reviewShipmentAi, reviewWarnings, rmaNumber, sender, serviceId, setChecklistOpen, setCustomFieldValues, setDgBlock, setDgWizardOpen, setLandedCostOpen, setOriginalOrderNo, setOverride, setOverrideEditorOpen, setPendingSplitPayload, setReturnPickupRequested, setReturnReason, setReturnType, setReviewWarnings, setRmaNumber, setSender, setSplitPrompt, setToast, setWizardOpen, shipmentValidationResult, splitPrompt, submit, submitAttempted, submitting, switchMode, toast, validateShipment, validatedAt, validationGate, validationStale, weight, wizardOpen, wizardPayload,
   } = m

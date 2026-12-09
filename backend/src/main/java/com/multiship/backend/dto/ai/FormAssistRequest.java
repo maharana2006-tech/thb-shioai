@@ -50,6 +50,6 @@ public class FormAssistRequest {
 
     public record ClientOption(String code, String name) { }
     public record AccountOption(String carrier, String accountNumber, String name, boolean isDefault) { }
-    public record ServiceOption(Long id, String carrier, String name, String scope) { }
+    public record ServiceOption(Long id, String carrier, String name, String scope, String serviceCode) { }
     public record PackageOption(String code, String name, String carrier) { }
 }

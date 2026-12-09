@@ -13,6 +13,28 @@ import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Integer> {
 
+    /**
+     * Shipment history for "Fill with AI" suggestions: recent orders of one
+     * client with the label that was bought for each, newest first. The label
+     * record (order_label_tracking) is the source of truth for "a label was
+     * generated", plus the account and service it used; voided labels don't count.
+     * Each row is {@code [Order, OrderTracking]}.
+     */
+    @Query("SELECT o, t FROM Order o, OrderTracking t WHERE t.orderNo = o.orderNo"
+            + " AND o.custNo = :client AND t.isLabelGenerated = true"
+            + " AND (t.status IS NULL OR t.status <> 'VOIDED') AND t.labelGeneratedAt >= :since"
+            + " ORDER BY t.labelGeneratedAt DESC")
+    List<Object[]> findRecentLabelledForClient(@Param("client") String client,
+            @Param("since") java.time.LocalDateTime since, org.springframework.data.domain.Pageable page);
+
+    /** Same, across every client (platform operators with no client picked). */
+    @Query("SELECT o, t FROM Order o, OrderTracking t WHERE t.orderNo = o.orderNo"
+            + " AND t.isLabelGenerated = true"
+            + " AND (t.status IS NULL OR t.status <> 'VOIDED') AND t.labelGeneratedAt >= :since"
+            + " ORDER BY t.labelGeneratedAt DESC")
+    List<Object[]> findRecentLabelled(@Param("since") java.time.LocalDateTime since,
+            org.springframework.data.domain.Pageable page);
+
     /** True when an order pulled from the WMS with this external id already
      *  exists — makes the WMS pull idempotent (skip re-import). */
     boolean existsByWmsExternalId(String wmsExternalId);
